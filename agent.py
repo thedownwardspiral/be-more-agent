@@ -104,7 +104,7 @@ import scipy.signal
 # --- AI ENGINES ---
 from openwakeword.model import Model
 import anthropic
-from piper import PiperVoice
+from piper_tts import PiperVoice
 from dotenv import load_dotenv
 # Speech-to-text (Parakeet) and voice activity detection (Silero) run in-process
 # through sherpa-onnx. Guarded so a .venv that predates it (start_agent.sh runs

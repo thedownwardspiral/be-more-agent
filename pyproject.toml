@@ -20,7 +20,8 @@ dependencies = [
     "python-dotenv",
     "ddgs",
     "Pillow",
-    "piper-tts",
+    # 1.9 renamed the import from piper to piper_tts
+    "piper-tts>=1.9",
     # In-process speech-to-text (Parakeet) and voice activity detection (Silero).
     # sherpa-onnx-core ships the libonnxruntime.so it links against. It is listed
     # explicitly because some sherpa-onnx wheels (linux_armv7l) omit that
