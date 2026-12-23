@@ -10,7 +10,7 @@ import threading
 from types import SimpleNamespace
 
 import anthropic
-import httpx
+import httpx2
 
 import agent
 from bmo.config import DEFAULT_CONFIG
@@ -113,6 +113,17 @@ def test_plain_reply_is_spoken_and_saved(monkeypatch):
     assert bot.states[-1] == (agent.BotStates.IDLE, "Ready")
 
 
+def test_requests_send_no_sampling_parameters(monkeypatch):
+    # API version 2026-10-21 (anthropic 2.x) returns a 400 for any of these,
+    # on every model, even at the default value
+    bot, client = make_bot(monkeypatch, [FakeStream(["Hi!"], "end_turn", [text_block("Hi!")])])
+    bot.chat_and_respond("hi")
+    (call,) = client.calls
+    assert not {"temperature", "top_p", "top_k"} & set(call)
+    assert call["max_tokens"] == agent.MAX_RESPONSE_TOKENS
+    assert call["output_config"] == {"effort": DEFAULT_CONFIG["effort"]}
+
+
 def test_refusal_without_text_is_not_silent(monkeypatch):
     bot, _ = make_bot(monkeypatch, [FakeStream([], "refusal", [])])
     bot.chat_and_respond("something it declines")
@@ -156,8 +167,8 @@ def test_a_camera_call_on_a_non_camera_turn_is_refused(monkeypatch):
 
 
 def test_api_errors_say_what_to_fix(monkeypatch):
-    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
-    auth = anthropic.AuthenticationError("bad key", response=httpx.Response(401, request=request), body=None)
+    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    auth = anthropic.AuthenticationError("bad key", response=httpx2.Response(401, request=request), body=None)
     bot, _ = make_bot(monkeypatch, [auth])
     bot.chat_and_respond("hi")
     state, msg = bot.states[-1]
@@ -186,8 +197,8 @@ def test_max_tokens_after_a_tool_round_is_not_silent(monkeypatch):
 
 
 def test_turn_api_error_beats_a_stale_startup_error(monkeypatch):
-    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
-    limit = anthropic.RateLimitError("slow down", response=httpx.Response(429, request=request), body=None)
+    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    limit = anthropic.RateLimitError("slow down", response=httpx2.Response(429, request=request), body=None)
     bot, _ = make_bot(monkeypatch, [limit])
     bot.startup_error = "Can't reach Claude: check the network"
     bot.chat_and_respond("hi")

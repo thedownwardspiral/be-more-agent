@@ -35,11 +35,11 @@ These are the invariants the code comments assume; breaking one shows up as a ha
 
 ## Claude API
 
-- Defaults: `claude-haiku-5-5`, `temperature` null (Claude 5.x rejects non-default values), `effort` `"low"`. The warm-up call sends the same `LLM_KWARGS`, so a model/parameter mismatch fails at startup and `describe_api_error` names the cause on the face.
+- Defaults: `claude-haiku-5-5`, `effort` `"low"`. No `temperature`/`top_p`/`top_k`: anthropic 2.x sends API version `2026-10-21`, which rejects them on every model (a leftover `temperature` key in config.json is ignored with a warning; `RETIRED_CONFIG_KEYS`). The warm-up call sends the same `LLM_KWARGS`, so a model/parameter mismatch fails at startup and `describe_api_error` names the cause on the face.
 - Tool loop: up to `MAX_TOOL_ROUNDS`, then one round with `tool_choice: none` (`tools=` must stay, since history holds tool blocks). Within a turn the assistant content is appended unchanged; no thinking blocks are stored across turns.
 - The camera tool is offered only when `CAMERA_TRIGGER_RE` matches the user's own words, decided once per turn. The default triggers are phrases ("look at", "what do you see"), so a search turn ("look up the news") never offers it.
 - memory.json keeps `max_history_messages` entries, each reply with its `tool_calls` records. Web text and photos are never stored (`SEARCH_NOT_RETAINED`, `PHOTO_NOT_RETAINED`); `upgrade_memory` scrubs files from older builds.
-- `anthropic` is pinned below 1.0: `_cancel_active_stream` reads the 0.x SDK's `response.extensions["network_stream"]`. Upgrade across the major version deliberately.
+- `anthropic` is pinned to 2.x, built on `httpx2`: `_cancel_active_stream` reads the stream's `response.extensions["network_stream"]`, and the woken reader raises `anthropic.APIConnectionError`. Upgrade across a major version deliberately and retest the spacebar interrupt. The tests build `httpx2` (not `httpx`) requests and responses.
 
 ## Privacy
 

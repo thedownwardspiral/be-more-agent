@@ -1,7 +1,7 @@
 import datetime
 
 import anthropic
-import httpx
+import httpx2
 import pytest
 
 from bmo.llm import (REFUSAL_REPLY, TRUNCATED_REPLY, MissingAPIKeyError, describe_api_error,
@@ -40,8 +40,8 @@ def test_camera_tool_can_be_left_out():
 
 
 def _status_error(cls, status):
-    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
-    return cls("boom", response=httpx.Response(status, request=request), body=None)
+    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    return cls("boom", response=httpx2.Response(status, request=request), body=None)
 
 
 @pytest.mark.parametrize("error,expected", [
@@ -51,7 +51,7 @@ def _status_error(cls, status):
     (_status_error(anthropic.BadRequestError, 400), "rejected the request"),
     (_status_error(anthropic.RateLimitError, 429), "rate limiting"),
     (_status_error(anthropic.InternalServerError, 500), "having trouble"),
-    (anthropic.APIConnectionError(request=httpx.Request("POST", "https://x")), "check the network"),
+    (anthropic.APIConnectionError(request=httpx2.Request("POST", "https://x")), "check the network"),
     (RuntimeError("other"), "see agent.log"),
 ])
 def test_describe_api_error(error, expected):

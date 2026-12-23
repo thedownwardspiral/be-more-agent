@@ -13,10 +13,11 @@ dependencies = [
     # pin the boundary explicitly. Revisit if tflite-runtime ships cp313 wheels.
     "openwakeword<0.5",
     "onnxruntime",
-    # agent.py's interrupt path reaches into the 0.x SDK's httpx stream
-    # (response.extensions["network_stream"]); 1.x moves to httpx2. Upgrade
-    # across the major version deliberately, not via a routine `uv lock --upgrade`.
-    "anthropic>=0.120,<1",
+    # 2.x sends API version 2026-10-21 (no temperature/top_p/top_k) and is built
+    # on httpx2. agent.py's interrupt path reaches into the SDK's httpx2 stream
+    # (response.extensions["network_stream"]), so upgrade across a major version
+    # deliberately and retest the spacebar interrupt, not via `uv lock --upgrade`.
+    "anthropic>=2.25,<3",
     "python-dotenv",
     "ddgs",
     "Pillow",
@@ -27,8 +28,8 @@ dependencies = [
     # explicitly because some sherpa-onnx wheels (linux_armv7l) omit that
     # dependency and uv locks from them, leaving aarch64 with an unimportable
     # module. The two must stay on the same version.
-    "sherpa-onnx==1.13.8",
-    "sherpa-onnx-core==1.13.8",
+    "sherpa-onnx==2.0.4",
+    "sherpa-onnx-core==2.0.4",
 ]
 
 [project.urls]
@@ -38,7 +39,8 @@ Repository = "https://github.com/thedownwardspiral/be-more-agent"
 [dependency-groups]
 # Not installed by setup.sh or start_agent.sh (see default-groups below).
 # Run the tests with `uv run --group dev pytest`.
-dev = ["pytest>=8"]
+# The tests build httpx2 requests and responses for the SDK's error classes.
+dev = ["pytest>=8", "httpx2>=2.0"]
 
 # agent.py is a top-level script plus the bmo/ helper package next to it, not
 # an installable package.

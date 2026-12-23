@@ -9,7 +9,7 @@ log = logging.getLogger("bmo")
 CONFIG_FILE = "config.json"
 
 DEFAULT_CONFIG = {
-    # Claude Haiku 5.5, paired with temperature null and effort "low" below.
+    # Claude Haiku 5.5, paired with effort "low" below.
     "text_model": "claude-haiku-5-5",
     "voice_model": "piper/en_US-bmo-medium.onnx",
     # Speech-to-text engine: "parakeet" (NVIDIA Parakeet-TDT 0.6B v2, in-process
@@ -62,9 +62,6 @@ DEFAULT_CONFIG = {
         "picture", "snapshot", "selfie", "camera", "what is this", "what's this",
         "who is this", "what am i holding", "describe this"
     ],
-    # Sampling temperature, 0.0-1.0. Default null omits it, as Claude 5.x models
-    # such as the default claude-haiku-5-5 reject non-default values.
-    "temperature": None,
     # Thinking effort: "low", "medium" or "high". Default "low" keeps voice
     # replies fast (thinking is on by default). null omits it.
     "effort": "low"
@@ -75,7 +72,6 @@ DEFAULT_CONFIG = {
 NULLABLE_CONFIG_TYPES = {
     "input_device": (int, str),
     "input_sample_rate": (int,),
-    "temperature": (float,),
     "effort": (str,),
 }
 
@@ -94,7 +90,6 @@ CONFIG_RANGES = {
     "audio_energy_threshold": (lambda v: v >= 0, "0 or more"),
     "silence_threshold": (lambda v: v >= 0, "0 or more"),
     "input_sample_rate": (lambda v: v > 0, "a positive number"),
-    "temperature": (lambda v: 0.0 <= v <= 1.0, "between 0.0 and 1.0, or null"),
     "effort": (lambda v: v in ("low", "medium", "high"), '"low", "medium", "high", or null'),
 }
 
@@ -134,9 +129,22 @@ def _coerce_config_value(key, value, expected):
     raise ValueError(f"unsupported type {expected.__name__}")
 
 
+# Keys earlier versions accepted and that no longer do anything, with the reason
+# shown when one is set to something other than null. A null one, as in older
+# config.json files, is dropped silently.
+RETIRED_CONFIG_KEYS = {
+    # anthropic 2.x sends API version 2026-10-21, which rejects temperature,
+    # top_p and top_k on every model, even at their default values
+    "temperature": "the Claude API no longer accepts it (API version 2026-10-21)",
+}
+
+
 def validate_config(user_cfg):
     """Return the valid entries of user_cfg; warn about and drop everything else."""
-    unknown = sorted(k for k in user_cfg if k not in DEFAULT_CONFIG)
+    for key, reason in RETIRED_CONFIG_KEYS.items():
+        if user_cfg.get(key) is not None:
+            log.warning(f"[CONFIG] WARNING: ignoring '{key}': {reason}. Remove it from {CONFIG_FILE}.")
+    unknown = sorted(k for k in user_cfg if k not in DEFAULT_CONFIG and k not in RETIRED_CONFIG_KEYS)
     if unknown:
         log.warning(f"[CONFIG] WARNING: ignoring unknown key(s) in {CONFIG_FILE} "
                     f"(typo?): {', '.join(unknown)}")
@@ -144,7 +152,7 @@ def validate_config(user_cfg):
     valid = {}
     for key, value in user_cfg.items():
         if key not in DEFAULT_CONFIG:
-            continue
+            continue  # unknown or retired: warned about above
         default = DEFAULT_CONFIG[key]
         try:
             if key in NULLABLE_CONFIG_TYPES and value is None:

@@ -58,7 +58,7 @@ def _setup_logging():
         except OSError as e:
             file_error = e
     # Root at WARNING so library warnings land in the log too, without the
-    # per-request INFO chatter from httpx/anthropic; our own logger is INFO.
+    # per-request INFO chatter from httpx2/anthropic; our own logger is INFO.
     logging.basicConfig(level=logging.WARNING, handlers=handlers,
                         format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     logger = logging.getLogger("bmo")
@@ -223,18 +223,17 @@ def _err_summary(e):
     return f"{type(e).__name__}: {e}" if LOG_TRANSCRIPTS else type(e).__name__
 
 
-# Optional request parameters, passed to every Claude call. A null config value
-# leaves the parameter out so the model's own default applies.
+# Optional request parameters, passed to every Claude call. A null effort
+# leaves it out so the model's own default applies. There are no sampling
+# parameters: API version 2026-10-21 (anthropic 2.x) rejects them.
 LLM_KWARGS = {}
-if CURRENT_CONFIG["temperature"] is not None:
-    LLM_KWARGS["temperature"] = CURRENT_CONFIG["temperature"]
 if CURRENT_CONFIG["effort"] is not None:
     LLM_KWARGS["output_config"] = {"effort": CURRENT_CONFIG["effort"]}
 
-# Cap for each chat response. Thinking tokens count toward it, so allow 4096
-# when effort is set or temperature is null (as in the default setup, where
-# thinking is on) so a long think still leaves room for the reply; otherwise 1024.
-MAX_RESPONSE_TOKENS = 4096 if (CURRENT_CONFIG["effort"] or CURRENT_CONFIG["temperature"] is None) else 1024
+# Cap for each chat response. Thinking is on by default on Claude 5.x models
+# and its tokens count toward the cap, so 4096 leaves room for a long think
+# and the reply.
+MAX_RESPONSE_TOKENS = 4096
 
 
 def restrict_private_files():
@@ -856,7 +855,7 @@ class BotGUI:
     def _cancel_active_stream(self):
         """Shut down the socket of the response stream the main loop is
         reading, so a reader blocked waiting for the next chunk wakes at once
-        (with an httpx.RemoteProtocolError or ReadError, which chat_and_respond
+        (with an anthropic.APIConnectionError, which chat_and_respond
         treats as the interrupt). The main loop's own `with stream:` then
         closes the connection; closing it here, from the Tk thread, could race
         the reader's fd (it could be reused before the reader's recv). close()
@@ -1946,8 +1945,8 @@ class BotGUI:
                             if not self.interrupted.is_set():
                                 final_message = stream.get_final_message()
                 except Exception as e:
-                    # Shutting the socket down under a blocked read raises (an
-                    # httpx.RemoteProtocolError or ReadError); that is the
+                    # Shutting the socket down under a blocked read raises (the
+                    # SDK's anthropic.APIConnectionError); that is the
                     # interrupt, not a failure. Any exception while interrupted
                     # is classified this way, so log it in full at debug in
                     # case it was a real bug in the UI/TTS code above.
