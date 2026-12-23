@@ -16,8 +16,19 @@ def test_unknown_and_invalid_keys_are_dropped(caplog):
 
 
 def test_coercions():
-    valid = validate_config({"chat_memory": "false", "whisper_threads": 3.0, "temperature": 1})
-    assert valid == {"chat_memory": False, "whisper_threads": 3, "temperature": 1.0}
+    valid = validate_config({"chat_memory": "false", "whisper_threads": 3.0, "vad_min_silence": 1})
+    assert valid == {"chat_memory": False, "whisper_threads": 3, "vad_min_silence": 1.0}
+
+
+def test_temperature_is_retired(caplog):
+    # A null temperature, as in config.json files from before API version
+    # 2026-10-21, is dropped without a word; any value warns and is never sent
+    assert validate_config({"temperature": None}) == {}
+    assert caplog.text == ""
+    assert validate_config({"temperature": 0.7}) == {}
+    assert "ignoring 'temperature'" in caplog.text
+    assert "unknown key" not in caplog.text
+    assert "temperature" not in DEFAULT_CONFIG
 
 
 def test_bool_is_not_a_number():

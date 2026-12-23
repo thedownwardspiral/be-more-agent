@@ -173,7 +173,6 @@ You can modify the hardware behavior and personality in `config.json`:
     "system_prompt_extras": "You are a helpful robot assistant. Keep responses short and cute.",
     "input_device": null,
     "input_sample_rate": null,
-    "temperature": null,
     "effort": "low"
 }
 ```
@@ -203,10 +202,9 @@ Every key is optional; anything you leave out uses its default. Values are check
 | `wake_word_threshold` | Wake-word score needed to trigger, above 0 and at most 1 (default: `0.5`) |
 | `wake_word_consecutive` | Consecutive 80 ms frames that must clear `wake_word_threshold` (default: `1`) |
 | `camera_trigger_words` | Words/phrases that offer the camera tool to Claude on that turn (whole words; case and punctuation ignored). The default is phrases such as "look at", "what do you see", "can you see", "take a look", plus "photo", "picture", "selfie", "camera", "what is this". Prefer phrases over bare "look"/"see", which also match "look up the news" and "see you later". `[]` disables the camera entirely |
-| `temperature` | Sampling temperature, `0.0`–`1.0` (default: `null`, which leaves it out so the model's default applies) |
 | `effort` | Thinking effort: `"low"`, `"medium"` or `"high"` (default: `"low"`). `null` means not sent |
 
-If you change `text_model` (or set `ANTHROPIC_MODEL` in `.env`, which overrides it), the `temperature`/`effort` keys must suit the model you choose; a mismatch fails at startup with "Claude rejected the request" (see Troubleshooting).
+If you change `text_model` (or set `ANTHROPIC_MODEL` in `.env`, which overrides it), the `effort` key must suit the model you choose; a mismatch fails at startup with "Claude rejected the request" (see Troubleshooting).
 
 ### Privacy & files
 
@@ -236,7 +234,7 @@ This software is a generic framework. You can give it a new personality by repla
 * **Startup (or a turn) shows a Claude error:** The status line names the cause, and the exact API error is in `agent.log`:
   * "No API key" / "Claude rejected the API key": set a valid `ANTHROPIC_API_KEY` in `.env`.
   * "Unknown model ...": fix `text_model` (or `ANTHROPIC_MODEL` in `.env`).
-  * "Claude rejected the request": the `temperature`/`effort` keys don't suit the model. For example, older models such as `claude-haiku-4-5` reject `effort`, so set it to `null`.
+  * "Claude rejected the request": the `effort` key doesn't suit the model. For example, older models such as `claude-haiku-4-5` reject `effort`, so set it to `null`.
   * "Claude is rate limiting" / "Claude is having trouble": wait and try again; a spend limit you've reached also shows up here.
   * "Can't reach Claude: check the network": the Pi can't connect to the API.
 * **Status shows "Parakeet unavailable: using whisper" (or `[STT] ERROR` / `[VAD] Silero VAD unavailable` in `agent.log`):** The speech models in `models/` are missing or `sherpa-onnx` is not installed. Run `uv sync`, then re-run `./setup.sh` (step 5 downloads `models/parakeet-tdt-0.6b-v2-int8/` and `models/silero_vad.onnx`, verifying their checksums), and restart the agent. Until then it transcribes with whisper.cpp and ends recordings on a 1.5 s silence. Each transcription logs its time as `[STT] parakeet 0.43s` so you can compare engines.

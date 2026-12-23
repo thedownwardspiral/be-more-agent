@@ -20,7 +20,7 @@ def describe_api_error(e, model):
     if isinstance(e, anthropic.NotFoundError):
         return f"Unknown model {model}: check text_model"
     if isinstance(e, (anthropic.BadRequestError, anthropic.UnprocessableEntityError)):
-        return "Claude rejected the request: check model, temperature, effort"
+        return "Claude rejected the request: check text_model and effort"
     if isinstance(e, anthropic.RateLimitError):
         return "Claude is rate limiting: try again soon"
     if isinstance(e, anthropic.APIStatusError) and e.status_code >= 500:

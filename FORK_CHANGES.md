@@ -668,3 +668,30 @@ Claude; the turn ends through the usual path (no memory save, TTS drained,
   tracked face images and `wakeword.onnx` are exempt from the `*.png` /
   `*.onnx` ignore rules; `CLAUDE.md` is down to the architecture and the
   threading rules, and `AGENTS.md` points at it.
+
+## Dependency Upgrades: anthropic 2.x, sherpa-onnx 2.0
+
+- **Routine upgrades** within the existing pins (`uv lock --upgrade`):
+  onnxruntime 1.32.0, piper-tts 1.9.2, ddgs 9.16.1, pillow 13.0.0 and patch
+  releases. piper-tts 1.9 renamed its module, so `agent.py` imports
+  `piper_tts` and `pyproject.toml` requires `piper-tts>=1.9`.
+- **sherpa-onnx 2.0.4** (and sherpa-onnx-core 2.0.4), replacing the 1.13.8
+  pin. Measured on the Pi against 1.13.8 with every call `agent.py` makes:
+  the same Parakeet transcript, the same decode time (0.88 s for 6.7 s of
+  audio, 2 threads), the same Silero VAD segment boundaries.
+- **anthropic 2.25.0**, replacing the `<1` pin. 2.x is built on `httpx2`
+  and sends API version `2026-10-21`
+  (https://platform.claude.com/docs/en/api/migration-2026-10-21):
+  - `temperature`, `top_p` and `top_k` return a 400 on every model, so the
+    `temperature` config key is retired (`RETIRED_CONFIG_KEYS`): null is
+    dropped silently, any value is ignored with a `[CONFIG]` warning, and
+    nothing is ever sent. `MAX_RESPONSE_TOKENS` is always 4096.
+  - The API key goes out as `Authorization: Bearer` instead of `X-Api-Key`.
+    No proxy sits in front of the API here, so nothing else changes.
+  - The SDK is licensed Apache 2.0 from 2.0.0 (MIT before).
+  - Interrupts: `response.extensions["network_stream"]` still exposes the
+    socket. Against a stalled TLS test server the reader wakes 1.00 s after
+    the shutdown, as before, now with `anthropic.APIConnectionError`
+    instead of `httpx.ReadError`, and with `max_retries=1` the request is
+    not resent.
+
